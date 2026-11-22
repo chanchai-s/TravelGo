@@ -21,12 +21,15 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     if (!ready) {
       return;
     }
+    // ต้องเติม locale ให้ path ไม่งั้น proxy จะ redirect แล้ว client navigation ล้มเงียบ ๆ
+    const locale = pathname?.split("/")[1] || "th";
     if (user === null) {
-      router.replace(`/login?next=${encodeURIComponent(pathname || "/admin/rides")}`);
+      const next = pathname || `/${locale}/admin/rides`;
+      router.replace(`/${locale}/login?next=${encodeURIComponent(next)}`);
       return;
     }
     if (user.role !== "ADMIN") {
-      router.replace("/ride");
+      router.replace(`/${locale}/ride`);
     }
   }, [ready, user, router, pathname]);
 

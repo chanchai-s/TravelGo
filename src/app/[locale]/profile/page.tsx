@@ -333,15 +333,28 @@ export default function ProfilePage() {
           </Link>
         ) : null}
         {user?.role === "ADMIN" ? (
-          <Link
-            href="/admin/rides"
-            className="col-span-2 flex items-center gap-2 rounded-2xl bg-secondary-container p-3"
-          >
-            <span className="material-symbols-outlined text-[20px] text-on-secondary">shield_person</span>
-            <span className="font-label-md text-label-md font-bold text-on-secondary">
-              Ride Ops Console
-            </span>
-          </Link>
+          <>
+            <Link
+              href="/admin/rides"
+              className="col-span-2 flex items-center gap-2 rounded-2xl bg-secondary-container p-3"
+            >
+              <span className="material-symbols-outlined text-[20px] text-on-secondary">shield_person</span>
+              <span className="font-label-md text-label-md font-bold text-on-secondary">
+                Ride Ops Console
+              </span>
+            </Link>
+            <Link
+              href="/admin/activities"
+              className="col-span-2 flex items-center gap-2 rounded-2xl bg-tertiary-container p-3"
+            >
+              <span className="material-symbols-outlined text-[20px] text-on-tertiary-container">
+                local_activity
+              </span>
+              <span className="font-label-md text-label-md font-bold text-on-tertiary-container">
+                จัดการกิจกรรม
+              </span>
+            </Link>
+          </>
         ) : null}
       </section>
 

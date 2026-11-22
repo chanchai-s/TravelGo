@@ -129,6 +129,14 @@ export default function AdminPage() {
         หลังบ้านสำหรับแอดมิน
       </h1>
 
+      <Link
+        href="/admin/activities"
+        className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-container-low px-3 font-label-sm text-label-sm font-semibold text-on-surface-variant"
+      >
+        <span className="material-symbols-outlined text-[18px]">local_activity</span>
+        จัดการกิจกรรม
+      </Link>
+
       <div className="mt-4 flex gap-2">
         {[
           { key: "stays", label: "ประกาศที่พัก" },

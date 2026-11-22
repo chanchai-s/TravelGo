@@ -266,6 +266,8 @@ export const apiCreateReview = (stayId: string, rating: number, text: string) =>
 export const apiGetMediaFeed = () => mainApi.get("/media/feed");
 export const apiListActivities = () => mainApi.get("/activities");
 export const apiAdminCreateActivity = (data: Record<string, unknown>) => mainApi.post("/admin/activities", data);
+export const apiAdminUpdateActivity = (id: string, data: Record<string, unknown>) =>
+  mainApi.patch(`/admin/activities/${id}`, data);
 export const apiAdminDeleteActivity = (id: string) => mainApi.delete(`/admin/activities/${id}`);
 export const apiAdminApproveActivity = (id: string) => mainApi.post(`/admin/activities/${id}/approve`);
 export const apiAdminRejectActivity = (id: string, reason?: string) => mainApi.post(`/admin/activities/${id}/reject`, { reason });
@@ -670,3 +672,5 @@ export const apiAdminRideTiers = (serviceType?: string) =>
   mainApi.get("/admin/ride-tiers", { params: { serviceType } });
 export const apiAdminUpdateRideTier = (code: string, data: Record<string, unknown>) =>
   mainApi.patch(`/admin/ride-tiers/${code}`, data);
+export const apiAdminListActivities = (params?: { status?: string; q?: string }) =>
+  mainApi.get("/admin/activities", { params });

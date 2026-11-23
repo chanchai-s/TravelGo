@@ -18,6 +18,8 @@ const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID ?? "";
 const APPLE_SERVICE_ID = process.env.NEXT_PUBLIC_APPLE_SERVICE_ID ?? "";
 const LINE_CHANNEL_ID = process.env.NEXT_PUBLIC_LINE_CHANNEL_ID ?? "";
+// LINE ต้องขอสิทธิ์ email เพิ่มใน LINE console ก่อน จึงจะได้อีเมลจริง
+const LINE_SCOPE = process.env.NEXT_PUBLIC_LINE_SCOPE || "profile openid";
 
 type SocialExtra = Omit<SocialLoginPayload, "provider">;
 
@@ -53,7 +55,9 @@ function loadScript(id: string, src: string): Promise<void> {
         return;
       }
       existing.addEventListener("load", () => resolve());
-      existing.addEventListener("error", () => reject(new Error("โหลด SDK ไม่สำเร็จ")));
+      existing.addEventListener("error", () =>
+        reject(new Error("โหลด SDK ไม่สำเร็จ")),
+      );
       return;
     }
 
@@ -71,7 +75,9 @@ function loadScript(id: string, src: string): Promise<void> {
 }
 
 function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message !== "" ? error.message : fallback;
+  return error instanceof Error && error.message !== ""
+    ? error.message
+    : fallback;
 }
 
 /**
@@ -94,6 +100,12 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
     const user = await socialLogin({ provider, ...extra });
     if (user) {
       onSuccess();
+      return;
+    }
+
+    const errorMessage = useAuthStore.getState().error;
+    if (errorMessage !== "") {
+      setMessage(errorMessage);
     }
   };
 
@@ -138,35 +150,35 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
     googleLogin();
   };
 
-  const handleFacebook = async () => {
+  const handleFacebook = () => {
     setMessage("");
     if (FACEBOOK_APP_ID === "") {
       setMessage("ยังไม่ได้ตั้งค่า NEXT_PUBLIC_FACEBOOK_APP_ID ในไฟล์ .env");
       return;
     }
-    setActive("FACEBOOK");
+
+    const state =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : String(Date.now());
+
     try {
-      await loadScript("facebook-jssdk", "https://connect.facebook.net/th_TH/sdk.js");
-      const fb = window.FB;
-      if (fb === undefined) {
-        throw new Error("โหลด Facebook SDK ไม่สำเร็จ");
-      }
-      fb.init({ appId: FACEBOOK_APP_ID, version: "v19.0", xfbml: false, cookie: false });
-      const response = await new Promise<{ authResponse?: { accessToken?: string } }>(
-        (resolve) => {
-          fb.login((result) => resolve(result), { scope: "email,public_profile" });
-        },
-      );
-      const accessToken = response.authResponse?.accessToken;
-      if (accessToken === undefined || accessToken === "") {
-        throw new Error("ไม่ได้รับสิทธิ์จาก Facebook");
-      }
-      await finish("FACEBOOK", { accessToken });
-    } catch (error) {
-      setMessage(errorText(error, "เข้าสู่ระบบด้วย Facebook ไม่สำเร็จ"));
-    } finally {
-      setActive(null);
+      sessionStorage.setItem("social_state", state);
+      sessionStorage.setItem("social_next", nextTarget());
+    } catch {
+      // ถ้าเก็บ state ไม่ได้ก็ยังทำต่อได้ แต่จะข้ามการตรวจ state
     }
+
+    const params = new URLSearchParams({
+      client_id: FACEBOOK_APP_ID,
+      redirect_uri: callbackUrl("FACEBOOK"),
+      state,
+      scope: "email,public_profile",
+      response_type: "code",
+    });
+
+    setActive("FACEBOOK");
+    window.location.href = `https://www.facebook.com/v19.0/dialog/oauth?${params.toString()}`;
   };
 
   const handleApple = async () => {
@@ -225,7 +237,7 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
       client_id: LINE_CHANNEL_ID,
       redirect_uri: callbackUrl("LINE"),
       state,
-      scope: "profile openid email",
+      scope: LINE_SCOPE,
     });
     window.location.href = `https://access.line.me/oauth2/v2.1/authorize?${params.toString()}`;
   };
@@ -283,7 +295,9 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
           >
             <span
               className="absolute left-3.5 flex h-6 w-6 items-center justify-center text-[20px]"
-              style={provider.color === "" ? undefined : { color: provider.color }}
+              style={
+                provider.color === "" ? undefined : { color: provider.color }
+              }
             >
               {provider.icon}
             </span>

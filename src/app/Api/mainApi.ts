@@ -674,3 +674,5 @@ export const apiAdminUpdateRideTier = (code: string, data: Record<string, unknow
   mainApi.patch(`/admin/ride-tiers/${code}`, data);
 export const apiAdminListActivities = (params?: { status?: string; q?: string }) =>
   mainApi.get("/admin/activities", { params });
+export const apiCreateStayDeposit = (bookingId: string, locale?: string) =>
+  mainApi.post(`/bookings/${bookingId}/deposit`, { locale });

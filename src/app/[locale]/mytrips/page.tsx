@@ -1,8 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { apiCancelBooking, apiCancelRentalBooking, apiChangeBookingDates, apiCreateReview, apiMyBookings } from "@/app/Api/mainApi";
+import {
+  apiCancelBooking,
+  apiCancelRentalBooking,
+  apiChangeBookingDates,
+  apiCreateReview,
+  apiCreateStayDeposit,
+  apiMyBookings,
+} from "@/app/Api/mainApi";
 import type { RentalDetail } from "@/app/[locale]/rentcars/types/api";
+import { useI18n } from "@/i18n";
 
 type Booking = {
   id: string;
@@ -10,6 +18,9 @@ type Booking = {
   type: string;
   status: string;
   totalPrice: number;
+  paymentStatus?: "PENDING" | "PAID" | "FAILED" | "REFUND_PENDING" | "REFUNDED";
+  depositAmount?: number;
+  balanceAmount?: number;
   travelDate: string | null;
   checkIn: string | null;
   checkOut: string | null;
@@ -63,11 +74,14 @@ function formatDateTime(value: string | null | undefined): string {
 }
 
 export default function MyTripsPage() {
+  const { locale } = useI18n();
   const [tab, setTab] = useState("UPCOMING");
   const [items, setItems] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  // แบนเนอร์ผลลัพธ์กลับจาก Stripe Checkout (?payment=success|cancel)
+  const [paymentBanner, setPaymentBanner] = useState<"success" | "cancel" | "">("");
 
   // กำลังเปลี่ยนวัน: bookingId
   const [editing, setEditing] = useState("");
@@ -86,7 +100,8 @@ export default function MyTripsPage() {
       setItems(((res.data ?? {}) as { data?: Booking[] }).data ?? []);
       setError("");
     } catch (err: unknown) {
-      const code = (err as { response?: { status?: number } })?.response?.status;
+      const code = (err as { response?: { status?: number } })?.response
+        ?.status;
       setError(code === 401 ? "กรุณาล็อกอินก่อน" : "โหลดการจองไม่สำเร็จ");
     } finally {
       setLoading(false);
@@ -97,13 +112,38 @@ export default function MyTripsPage() {
     load();
   }, [load]);
 
+  // อ่านผลลัพธ์จาก Stripe ที่ส่งกลับมา แล้วล้าง query ออกจาก URL
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const payment = params.get("payment");
+    if (payment !== "success" && payment !== "cancel") return;
+
+    setPaymentBanner(payment);
+    params.delete("payment");
+    params.delete("booking");
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`,
+    );
+
+    if (payment === "success") {
+      // webhook อาจอัปเดตช้ากว่าการ redirect — รีเฟรชสถานะอีกครั้ง
+      void load();
+      const timer = window.setTimeout(() => void load(), 3000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [load]);
+
   const cancel = async (item: Booking) => {
     setError("");
     setNotice("");
     const isRental = item.rentalDetail !== null;
     const promptText = isRental
       ? "ยกเลิกการจองรถนี้ใช่ไหม? (ถ้าชำระเงินแล้วจะได้รับคืนเฉพาะเงินมัดจำที่สาขา)"
-      : "ยกเลิกการจองนี้ใช่ไหม? (ยังไม่มีระบบคืนเงินอัตโนมัติ)";
+      : "ยกเลิกการจองนี้ใช่ไหม? (ถ้าชำระมัดจำแล้ว ระบบจะคืนเงินผ่าน Stripe อัตโนมัติ)";
     if (!window.confirm(promptText)) {
       return;
     }
@@ -116,7 +156,8 @@ export default function MyTripsPage() {
       );
       await load();
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const message = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
       setError(message ?? "ยกเลิกไม่สำเร็จ");
     }
   };
@@ -130,7 +171,8 @@ export default function MyTripsPage() {
       setNotice("เปลี่ยนวันที่แล้ว");
       await load();
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const message = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
       setError(message ?? "เปลี่ยนวันไม่สำเร็จ");
     }
   };
@@ -144,8 +186,25 @@ export default function MyTripsPage() {
       setReviewRating(5);
       await load();
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const message = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
       setError(message ?? "ส่งรีวิวไม่สำเร็จ");
+    }
+  };
+
+  const payDeposit = async (item: Booking) => {
+    setError("");
+    setNotice("");
+    try {
+      const res = await apiCreateStayDeposit(item.id, locale);
+      const checkoutUrl = ((res.data ?? {}) as { data?: { url?: string } }).data
+        ?.url;
+      if (!checkoutUrl) throw new Error("ไม่สามารถสร้าง Stripe Checkout ได้");
+      window.location.assign(checkoutUrl);
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      setError(message ?? "สร้างหน้าชำระเงินไม่สำเร็จ");
     }
   };
 
@@ -180,11 +239,38 @@ export default function MyTripsPage() {
         })}
       </div>
 
-      {notice !== "" ? <p className="mt-3 font-body-md text-body-md text-secondary">{notice}</p> : null}
-      {error !== "" ? <p className="mt-3 font-body-md text-body-md text-error">{error}</p> : null}
+      {paymentBanner === "success" ? (
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-secondary-container px-3 py-2 font-body-md text-body-md font-bold text-on-secondary-container">
+          <span className="material-symbols-outlined text-[18px]">
+            check_circle
+          </span>
+          ชำระเงินมัดจำสำเร็จ — กำลังอัปเดตสถานะการจอง
+        </p>
+      ) : null}
+      {paymentBanner === "cancel" ? (
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-surface-container-high px-3 py-2 font-body-md text-body-md text-on-surface-variant">
+          <span className="material-symbols-outlined text-[18px]">
+            info
+          </span>
+          ยกเลิกการชำระเงินแล้ว — ยังไม่มีการตัดเงิน
+        </p>
+      ) : null}
+
+      {notice !== "" ? (
+        <p className="mt-3 font-body-md text-body-md text-secondary">
+          {notice}
+        </p>
+      ) : null}
+      {error !== "" ? (
+        <p className="mt-3 font-body-md text-body-md text-error">{error}</p>
+      ) : null}
 
       <div className="mt-4 flex flex-col gap-3">
-        {loading ? <p className="font-body-md text-body-md text-tertiary">กำลังโหลด...</p> : null}
+        {loading ? (
+          <p className="font-body-md text-body-md text-tertiary">
+            กำลังโหลด...
+          </p>
+        ) : null}
 
         {!loading &&
           visible.map((item) => {
@@ -205,10 +291,17 @@ export default function MyTripsPage() {
               rental !== null && RENTAL_CANCELABLE.includes(rental.status);
 
             return (
-              <div key={item.id} className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
+              <div
+                key={item.id}
+                className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm"
+              >
                 <div className="flex gap-3">
                   {image ? (
-                    <img src={image} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" />
+                    <img
+                      src={image}
+                      alt=""
+                      className="h-20 w-24 shrink-0 rounded-xl object-cover"
+                    />
                   ) : (
                     <div className="h-20 w-24 shrink-0 rounded-xl bg-surface-container-low" />
                   )}
@@ -222,7 +315,9 @@ export default function MyTripsPage() {
                         {rental ? "รถเช่า" : "ที่พัก"}
                       </span>
                     </p>
-                    <p className="font-body-sm text-body-sm text-tertiary">{subtitle}</p>
+                    <p className="font-body-sm text-body-sm text-tertiary">
+                      {subtitle}
+                    </p>
                     <p className="mt-1 font-label-md text-label-md font-bold text-on-surface">
                       ฿{item.totalPrice.toLocaleString()}
                       {rental ? (
@@ -238,7 +333,9 @@ export default function MyTripsPage() {
                   rental ? (
                     <>
                       <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-fixed/60 px-3 py-2 font-body-sm text-body-sm text-on-surface">
-                        <span className="material-symbols-outlined text-[18px]">directions_car</span>
+                        <span className="material-symbols-outlined text-[18px]">
+                          directions_car
+                        </span>
                         {rental.status === "PENDING_PARTNER"
                           ? "รอพาร์ทเนอร์อนุมัติ — จะแจ้งผลให้ทราบ"
                           : rental.status === "PAID"
@@ -259,7 +356,9 @@ export default function MyTripsPage() {
                   ) : (
                     <>
                       <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-fixed/60 px-3 py-2 font-body-sm text-body-sm text-on-surface">
-                        <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
+                        <span className="material-symbols-outlined text-[18px]">
+                          qr_code_2
+                        </span>
                         แสดงคิวอาร์ดตอนเช็คอินที่หน้าที่พัก
                       </p>
 
@@ -292,7 +391,9 @@ export default function MyTripsPage() {
                               <input
                                 type="date"
                                 value={newCheckIn}
-                                onChange={(event) => setNewCheckIn(event.target.value)}
+                                onChange={(event) =>
+                                  setNewCheckIn(event.target.value)
+                                }
                                 className="mt-1 h-10 w-full rounded-lg bg-surface-container-lowest px-2"
                               />
                             </label>
@@ -301,7 +402,9 @@ export default function MyTripsPage() {
                               <input
                                 type="date"
                                 value={newCheckOut}
-                                onChange={(event) => setNewCheckOut(event.target.value)}
+                                onChange={(event) =>
+                                  setNewCheckOut(event.target.value)
+                                }
                                 className="mt-1 h-10 w-full rounded-lg bg-surface-container-lowest px-2"
                               />
                             </label>
@@ -329,7 +432,9 @@ export default function MyTripsPage() {
                         รีวิวของคุณ: {"★".repeat(item.review.rating)}
                       </p>
                       {item.review.text ? (
-                        <p className="font-body-sm text-body-sm text-tertiary">{item.review.text}</p>
+                        <p className="font-body-sm text-body-sm text-tertiary">
+                          {item.review.text}
+                        </p>
                       ) : null}
                     </div>
                   ) : (
@@ -342,62 +447,86 @@ export default function MyTripsPage() {
                     </button>
                   )
                 ) : null}
+
+                {rental &&
+                rental.status === "RESERVED" &&
+                item.depositAmount ? (
+                  <div className="mt-4 rounded-xl bg-surface-container-low p-3">
+                    <p className="font-body-sm text-body-sm text-tertiary">
+                      กรุณาชำระเงินมัดจำเพื่อยืนยันการจองรถ
+                    </p>
+                    <p className="mt-1 font-label-md text-label-md font-bold text-on-surface">
+                      ฿{item.depositAmount.toLocaleString()}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => payDeposit(item)}
+                      className="mt-2 h-10 w-full rounded-xl bg-primary font-label-md text-label-md font-bold text-on-primary"
+                    >
+                      ชำระเงินมัดจำ
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {item.paymentStatus === "PAID" ? (
+                      <p className="mt-3 flex items-center gap-2 rounded-xl bg-secondary-container px-3 py-2 font-body-sm text-body-sm text-on-secondary-container">
+                        <span className="material-symbols-outlined text-[18px]">
+                          check_circle
+                        </span>
+                        ชำระมัดจำแล้ว
+                        {item.depositAmount
+                          ? ` ฿${item.depositAmount.toLocaleString()}`
+                          : ""}
+                        {item.balanceAmount
+                          ? ` · คงเหลือ ฿${item.balanceAmount.toLocaleString()}`
+                          : ""}
+                      </p>
+                    ) : item.paymentStatus === "REFUND_PENDING" ? (
+                      <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-fixed/60 px-3 py-2 font-body-sm text-body-sm text-on-surface">
+                        <span className="material-symbols-outlined text-[18px]">
+                          restore
+                        </span>
+                        กำลังคืนเงินมัดจำผ่าน Stripe
+                      </p>
+                    ) : item.paymentStatus === "REFUNDED" ? (
+                      <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-fixed/60 px-3 py-2 font-body-sm text-body-sm text-on-surface">
+                        <span className="material-symbols-outlined text-[18px]">
+                          check_circle
+                        </span>
+                        คืนเงินมัดจำแล้ว
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-fixed/60 px-3 py-2 font-body-sm text-body-sm text-on-surface">
+                          <span className="material-symbols-outlined text-[18px]">
+                            payments
+                          </span>
+                          ยังไม่ได้ชำระมัดจำผ่าน Stripe
+                        </p>
+                        {item.status === "UPCOMING" ? (
+                          <button
+                            type="button"
+                            onClick={() => void payDeposit(item)}
+                            className="mt-2 h-11 w-full rounded-xl bg-primary font-label-md text-label-md font-bold text-on-primary"
+                          >
+                            ชำระมัดจำ
+                            {item.depositAmount
+                              ? ` ฿${item.depositAmount.toLocaleString()}`
+                              : ""}
+                          </button>
+                        ) : null}
+                      </>
+                    )}
+
+                    <div className="mt-2 flex gap-2">
+                      {/* payment-status-actions */}
+                    </div>
+                  </>
+                )}
               </div>
             );
           })}
-
-        {!loading && visible.length === 0 ? (
-          <p className="rounded-2xl bg-surface-container-lowest p-8 text-center font-body-md text-body-md text-tertiary shadow-sm">
-            ยังไม่มีรายการในแท็บนี้
-          </p>
-        ) : null}
       </div>
-
-      {reviewStay !== "" ? (
-        <div className="mt-5 rounded-2xl bg-surface-container-lowest p-5 shadow-sm">
-          <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface">เขียนรีวิว</h2>
-
-          <div className="mt-2 flex gap-1">
-            {[1, 2, 3, 4, 5].map((score) => (
-              <button
-                key={score}
-                type="button"
-                onClick={() => setReviewRating(score)}
-                className={`h-10 w-10 rounded-xl text-[20px] ${
-                  score <= reviewRating ? "text-amber-500" : "text-outline"
-                }`}
-              >
-                ★
-              </button>
-            ))}
-          </div>
-
-          <textarea
-            value={reviewText}
-            onChange={(event) => setReviewText(event.target.value)}
-            rows={3}
-            placeholder="ประทับใจกับที่พักนี้อย่างไร"
-            className="mt-2 w-full rounded-xl bg-surface-container-low p-3 font-body-md text-body-md text-on-surface"
-          />
-
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={submitReview}
-              className="h-11 flex-1 rounded-xl bg-primary font-label-md text-label-md font-bold text-on-primary"
-            >
-              ส่งรีวิว
-            </button>
-            <button
-              type="button"
-              onClick={() => setReviewStay("")}
-              className="h-11 rounded-xl bg-surface-container-low px-5 font-label-md text-label-md font-bold text-on-surface"
-            >
-              ยกเลิก
-            </button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

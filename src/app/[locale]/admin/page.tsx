@@ -8,9 +8,6 @@ import {
   apiAdminApproveStay,
   apiAdminHosts,
   apiAdminLogs,
-  apiAdminPayouts,
-  apiAdminRejectPayoutRequest,
-  apiAdminSendPayout,
   apiAdminRejectHost,
   apiAdminRejectStay,
   apiAdminStays,
@@ -72,11 +69,6 @@ export default function AdminPage() {
         const data = ((res.data ?? {}) as { data?: { items?: Record<string, unknown>[] } & Paged }).data;
         setItems(data?.items ?? []);
         setMeta(data ?? { total: 0, page: 1, size: 20, totalPages: 1 });
-      } else if (tab === "payouts") {
-        const res = await apiAdminPayouts(status);
-        const data = ((res.data ?? {}) as { data?: Record<string, unknown>[] }).data;
-        setItems(data ?? []);
-        setMeta({ total: data?.length ?? 0, page: 1, size: 20, totalPages: 1 });
       } else {
         const res = await apiAdminLogs({ page });
         const data = ((res.data ?? {}) as { data?: { items?: Record<string, unknown>[] } }).data;
@@ -115,13 +107,6 @@ export default function AdminPage() {
   };
 
   const tabs = tab === "stays" ? STAY_TABS : HOST_TABS;
-  const payoutTabs = [
-    { key: "PENDING", label: "รอจ่าย" },
-    { key: "PROCESSING", label: "กำลังโอน" },
-    { key: "PAID", label: "จ่ายแล้ว" },
-    { key: "FAILED", label: "ไม่สำเร็จ" },
-    { key: "ALL", label: "ทั้งหมด" },
-  ];
 
   return (
     <main className="mx-auto w-full max-w-6xl px-margin py-4 md:py-8">
@@ -129,19 +114,27 @@ export default function AdminPage() {
         หลังบ้านสำหรับแอดมิน
       </h1>
 
-      <Link
-        href="/admin/activities"
-        className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-container-low px-3 font-label-sm text-label-sm font-semibold text-on-surface-variant"
-      >
-        <span className="material-symbols-outlined text-[18px]">local_activity</span>
-        จัดการกิจกรรม
-      </Link>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Link
+          href="/admin/activities"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-container-low px-3 font-label-sm text-label-sm font-semibold text-on-surface-variant"
+        >
+          <span className="material-symbols-outlined text-[18px]">local_activity</span>
+          จัดการกิจกรรม
+        </Link>
+        <Link
+          href="/admin/payouts"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-container-low px-3 font-label-sm text-label-sm font-semibold text-on-surface-variant"
+        >
+          <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+          คิวจ่ายเงินเจ้าของที่พัก
+        </Link>
+      </div>
 
       <div className="mt-4 flex gap-2">
         {[
           { key: "stays", label: "ประกาศที่พัก" },
           { key: "hosts", label: "เจ้าของที่พัก" },
-          { key: "payouts", label: "คิวจ่ายเงิน" },
           { key: "logs", label: "ประวัติการตรวจ" },
         ].map((item) => (
           <button
@@ -150,13 +143,7 @@ export default function AdminPage() {
             onClick={() => {
               setTab(item.key);
               setPage(1);
-              setStatus(
-                item.key === "stays"
-                  ? "PENDING_REVIEW"
-                  : item.key === "payouts"
-                    ? "PENDING"
-                    : "PENDING",
-              );
+              setStatus(item.key === "stays" ? "PENDING_REVIEW" : "PENDING");
             }}
             className={`h-11 rounded-xl px-4 font-label-md text-label-md font-bold ${
               tab === item.key
@@ -169,24 +156,7 @@ export default function AdminPage() {
         ))}
       </div>
 
-      {tab === "payouts" ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {payoutTabs.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setStatus(item.key)}
-              className={`h-9 rounded-full px-3 font-label-sm text-label-sm font-semibold ${
-                status === item.key
-                  ? "bg-secondary-container text-on-secondary"
-                  : "bg-surface-container-low text-on-surface-variant"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : tab !== "logs" ? (
+      {tab !== "logs" ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {tabs.map((item) => (
             <button
@@ -384,55 +354,6 @@ export default function AdminPage() {
                 </div>
               );
             })
-          : null}
-
-        {!loading && tab === "payouts"
-          ? items.map((item) => (
-              <div
-                key={String(item.id)}
-                className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-4 shadow-sm md:flex-row md:items-center md:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="font-headline-sm text-headline-sm font-bold text-on-surface">
-                    ฿{Number(item.amount ?? 0).toLocaleString()}
-                  </p>
-                  <p className="font-body-sm text-body-sm text-tertiary">
-                    ขอเมื่อ {String(item.requestedAt).slice(0, 16).replace("T", " ")}
-                    {item.providerRef ? ` · ${String(item.providerRef)}` : ""}
-                    {item.note ? ` · ${String(item.note)}` : ""}
-                  </p>
-                </div>
-                {item.status === "PENDING" ? (
-                  <div className="flex shrink-0 gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        run(() => apiAdminSendPayout(String(item.id)), "สั่งจ่ายแล้ว")
-                      }
-                      className="h-11 rounded-xl bg-primary px-4 font-label-md text-label-md font-bold text-on-primary shadow-sm"
-                    >
-                      สั่งจ่าย
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const reason = askReason();
-                        if (reason !== "") {
-                          run(() => apiAdminRejectPayoutRequest(String(item.id), reason), "ปฏิเสธคิวจ่ายแล้ว");
-                        }
-                      }}
-                      className="h-11 rounded-xl bg-error-container px-4 font-label-md text-label-md font-bold text-on-error-container"
-                    >
-                      ปฏิเสธ
-                    </button>
-                  </div>
-                ) : (
-                  <span className="shrink-0 rounded-full bg-surface-container-high px-3 py-1 font-label-sm text-label-sm font-bold text-on-surface-variant">
-                    {String(item.status)}
-                  </span>
-                )}
-              </div>
-            ))
           : null}
 
         {!loading && tab === "logs"

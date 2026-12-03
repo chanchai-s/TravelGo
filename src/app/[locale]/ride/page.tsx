@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   apiCreateRideJob,
   apiMyRideJobs,
-  apiPayRideJob,
+  apiRideCheckout,
   apiRideAddons,
   apiRideQuote,
   apiRideTiers,
@@ -107,6 +107,8 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export default function RidePage() {
   const router = useRouter();
+  const pathname = usePathname();
+  const locale = pathname?.split("/")[1] === "en" ? "en" : "th";
   const user = useAuthStore((state) => state.user);
   const token = useAuthStore((state) => state.token);
   const ready = useAuthStore((state) => state.ready);
@@ -353,14 +355,14 @@ export default function RidePage() {
     setPaying(true);
     setError("");
     try {
-      await apiPayRideJob(createdJob.id, {
-        method: paymentOption?.method ?? "PROMPTPAY",
-      });
-      setCheckoutOpen(false);
-      router.push(`/ride/${createdJob.id}`);
+      const res = await apiRideCheckout(createdJob.id, locale);
+      const url = ((res.data ?? {}) as { data?: { url?: string } }).data?.url;
+      if (!url) {
+        throw new Error("ไม่ได้รับลิงก์ชำระเงิน");
+      }
+      window.location.assign(url);
     } catch (err: unknown) {
-      setError(errorMessage(err, "ชำระเงินไม่สำเร็จ"));
-    } finally {
+      setError(errorMessage(err, "เปิดหน้าชำระเงินไม่สำเร็จ"));
       setPaying(false);
     }
   };
@@ -606,7 +608,7 @@ export default function RidePage() {
         title={payStep === "qr" ? "ชำระเงินล่วงหน้า" : "ตรวจสอบก่อนยืนยัน"}
         subtitle={
           payStep === "qr"
-            ? "สแกน QR จำลองแล้วกดยืนยัน"
+            ? "ระบบจะพาไปหน้าชำระเงินของ Stripe (บัตรหรือ PromptPay)"
             : `${quote?.tier.name ?? ""} • ${SERVICE_LABEL[serviceType]}`
         }
         footer={
@@ -618,7 +620,7 @@ export default function RidePage() {
                 disabled={paying}
                 className="h-12 w-full rounded-xl bg-primary font-label-lg text-label-lg font-bold text-on-primary disabled:opacity-60"
               >
-                {paying ? "กำลังตรวจสอบ..." : "ฉันชำระเงินแล้ว"}
+                {paying ? "กำลังเปิดหน้าชำระเงิน..." : "ไปหน้าชำระเงิน"}
               </button>
               <button
                 type="button"
@@ -647,29 +649,18 @@ export default function RidePage() {
       >
         {payStep === "qr" ? (
           <div className="flex flex-col items-center gap-3 py-2">
-            <div className="grid h-44 w-44 grid-cols-7 gap-1 rounded-2xl bg-white p-3 shadow-inner">
-              {Array.from({ length: 49 }).map((_, index) => (
-                <span
-                  key={index}
-                  className={`rounded-[2px] ${
-                    (index * 7 +
-                      (index % 5) +
-                      (createdJob?.ref.charCodeAt(index % 5) ?? 0)) %
-                      3 ===
-                    0
-                      ? "bg-on-surface"
-                      : "bg-transparent"
-                  }`}
-                />
-              ))}
+            <div className="flex h-36 w-36 items-center justify-center rounded-full bg-primary-fixed/40">
+              <span className="material-symbols-outlined text-[56px] text-primary">
+                contactless
+              </span>
             </div>
             <p className="font-label-md text-label-md font-bold text-on-surface">
               {formatMoney(quote?.breakdown.totalFare)}
             </p>
             <p className="text-center font-body-sm text-body-sm text-tertiary">
-              PromptPay (จำลอง) • {createdJob?.ref ?? ""}
+              ชำระด้วยบัตรหรือ PromptPay ผ่าน Stripe • {createdJob?.ref ?? ""}
               <br />
-              ระบบจะยืนยันอัตโนมัติหลังกดปุ่มด้านล่าง
+              เมื่อจ่ายสำเร็จ ระบบจะกลับมาหน้ารถและยืนยันยอดให้อัตโนมัติ
             </p>
             {error !== "" ? (
               <p className="font-body-sm text-body-sm text-error">{error}</p>

@@ -586,8 +586,8 @@ export const apiRideJob = (id: string) => mainApi.get(`/rides/jobs/${id}`);
 export const apiCancelRideJob = (id: string, reason?: string) =>
   mainApi.post(`/rides/jobs/${id}/cancel`, { reason });
 
-export const apiPayRideJob = (id: string, data?: Record<string, unknown>) =>
-  mainApi.post(`/rides/jobs/${id}/pay`, data ?? {});
+export const apiRideCheckout = (id: string, locale: string) =>
+  mainApi.post(`/rides/jobs/${id}/checkout`, { locale });
 
 export const apiRateRideJob = (id: string, stars: number, text?: string) =>
   mainApi.post(`/rides/jobs/${id}/rate`, { stars, text });

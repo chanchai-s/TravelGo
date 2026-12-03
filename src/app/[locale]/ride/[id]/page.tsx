@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import {
   apiCancelRideJob,
-  apiPayRideJob,
+  apiRideCheckout,
   apiRateRideJob,
   apiSendRideMessage,
   apiSendRideSos,
@@ -32,6 +32,8 @@ export default function RideTrackingPage() {
   const params = useParams<{ id: string }>();
   const jobId = typeof params?.id === "string" ? params.id : "";
   const router = useRouter();
+  const pathname = usePathname();
+  const locale = pathname?.split("/")[1] === "en" ? "en" : "th";
   const user = useAuthStore((state) => state.user);
   const token = useAuthStore((state) => state.token);
   const ready = useAuthStore((state) => state.ready);
@@ -44,6 +46,23 @@ export default function RideTrackingPage() {
   const [ratingOpen, setRatingOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [paymentResult, setPaymentResult] = useState<"success" | "cancel" | null>(null);
+
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("payment");
+    setPaymentResult(value === "success" || value === "cancel" ? value : null);
+  }, []);
+
+  // กลับจาก Stripe แล้ว webhook อาจมาช้ากว่าเล็กน้อย — โหลดซ้ำจนสถานะอัปเดต
+  useEffect(() => {
+    if (paymentResult !== "success" || !job || job.paymentStatus === "PAID") {
+      return;
+    }
+    const timer = setInterval(() => {
+      void reload();
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [paymentResult, job?.paymentStatus, reload]);
 
   useEffect(() => {
     if (!ready) {
@@ -121,11 +140,14 @@ export default function RideTrackingPage() {
     setBusy(true);
     setActionError("");
     try {
-      await apiPayRideJob(job.id, { method: job.paymentMethod });
-      await reload();
+      const res = await apiRideCheckout(job.id, locale);
+      const url = ((res.data ?? {}) as { data?: { url?: string } }).data?.url;
+      if (!url) {
+        throw new Error("ไม่ได้รับลิงก์ชำระเงิน");
+      }
+      window.location.assign(url);
     } catch (err: unknown) {
-      setActionError(messageOf(err, "ชำระเงินไม่สำเร็จ"));
-    } finally {
+      setActionError(messageOf(err, "เปิดหน้าชำระเงินไม่สำเร็จ"));
       setBusy(false);
     }
   };
@@ -180,6 +202,31 @@ export default function RideTrackingPage() {
       </div>
 
       <div className="mt-3 flex flex-col gap-3">
+        {paymentResult === "success" ? (
+          <div className="rounded-2xl bg-success-container p-3.5 text-on-success-container">
+            <p className="flex items-center gap-1.5 font-label-md text-label-md font-bold">
+              <span className="material-symbols-outlined text-[20px]">check_circle</span>
+              {job.paymentStatus === "PAID" ? "ชำระเงินสำเร็จ" : "กำลังยืนยันการชำระเงิน..."}
+            </p>
+            <p className="mt-1 font-body-sm text-body-sm">
+              {job.paymentStatus === "PAID"
+                ? "ระบบยืนยันยอดแล้ว กำลังหาคนขับให้คุณ"
+                : "รอระบบยืนยันจาก Stripe สักครู่ หน้านี้จะอัปเดตเอง"}
+            </p>
+          </div>
+        ) : null}
+        {paymentResult === "cancel" ? (
+          <div className="rounded-2xl bg-warning-container p-3.5 text-on-warning-container">
+            <p className="flex items-center gap-1.5 font-label-md text-label-md font-bold">
+              <span className="material-symbols-outlined text-[20px]">info</span>
+              ยกเลิกการชำระเงิน
+            </p>
+            <p className="mt-1 font-body-sm text-body-sm">
+              งานนี้ยังไม่ถูกชำระเงิน — กดปุ่มชำระเงินด้านล่างเพื่อลองใหม่ได้
+            </p>
+          </div>
+        ) : null}
+
         <StatusStepper status={job.status} />
 
         <RideMap

@@ -21,8 +21,21 @@ import { StatusStepper } from "@/components/ride/StatusStepper";
 import { RideMap } from "@/components/ride/RideMap";
 import { ChatSheet } from "@/components/ride/ChatSheet";
 import { CancelModal } from "@/components/ride/CancelModal";
+import { BottomSheet } from "@/components/ride/BottomSheet";
 import { EmptyState } from "@/components/ride/EmptyState";
 import { formatMoney, SERVICE_LABEL, STATUS_LABEL } from "@/lib/rideFormat";
+
+/** วิธีรับเงินปลายทางที่คนขับเลือกได้ตอนยืนยันรับเงิน */
+const COLLECT_METHODS = [
+  { value: "CASH", label: "เงินสด", icon: "payments" },
+  { value: "TRANSFER", label: "โอนเงิน", icon: "account_balance" },
+] as const;
+
+type CollectMethod = (typeof COLLECT_METHODS)[number]["value"];
+
+function collectMethodLabel(method: string): string {
+  return method === "TRANSFER" ? "โอนเงิน" : method === "CASH" ? "เงินสด" : method;
+}
 
 function messageOf(error: unknown, fallback: string): string {
   const message = (error as { response?: { data?: { message?: string } } })
@@ -46,6 +59,8 @@ function DriverJobPageInner() {
   const [codCollected, setCodCollected] = useState(false);
   const [proofUrl, setProofUrl] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [collectOpen, setCollectOpen] = useState(false);
+  const [collectMethod, setCollectMethod] = useState<CollectMethod>("CASH");
 
   // คนขับส่งพิกัดเข้า socket เองเมื่อมีงาน active
   useEffect(() => {
@@ -151,6 +166,26 @@ function DriverJobPageInner() {
     }
   };
 
+  const openCollect = () => {
+    setCollectMethod(job.paymentMethod === "TRANSFER" ? "TRANSFER" : "CASH");
+    setActionError("");
+    setCollectOpen(true);
+  };
+
+  const confirmCollect = async () => {
+    setBusy(true);
+    setActionError("");
+    try {
+      await apiDriverCollectPayment(job.id, { method: collectMethod });
+      setCollectOpen(false);
+      await reload();
+    } catch (err: unknown) {
+      setActionError(messageOf(err, "บันทึกการรับเงินไม่สำเร็จ"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <main className="mx-auto w-full max-w-md px-margin pb-28 pt-3 md:max-w-4xl md:pb-10">
       <div className="flex items-center justify-between">
@@ -235,14 +270,16 @@ function DriverJobPageInner() {
             </span>
             <span
               className={`rounded-full px-2.5 py-1 font-label-sm text-label-sm font-bold ${
-                job.paymentTiming === "PREPAY"
+                job.paymentTiming === "PREPAY" || job.paymentStatus === "PAID"
                   ? "bg-success-container text-on-success-container"
                   : "bg-warning-container text-on-warning-container"
               }`}
             >
               {job.paymentTiming === "PREPAY"
                 ? "จ่ายล่วงหน้าแล้ว"
-                : "เก็บเงินกับผู้โดยสาร"}
+                : job.paymentStatus === "PAID"
+                  ? `รับเงินแล้ว · ${collectMethodLabel(job.paymentMethod)}`
+                  : `เก็บเงินกับผู้โดยสาร · ${collectMethodLabel(job.paymentMethod)}`}
             </span>
           </div>
         </div>
@@ -308,6 +345,21 @@ function DriverJobPageInner() {
                 เก็บเงินปลายทาง {formatMoney(job.parcel.codAmount)}
               </p>
             ) : null}
+          </div>
+        ) : null}
+
+        {job.paymentTiming === "POSTPAY" && job.paymentStatus === "PAID" ? (
+          <div className="rounded-2xl bg-success-container p-4 text-on-success-container">
+            <p className="flex items-center gap-1.5 font-label-md text-label-md font-bold">
+              <span className="material-symbols-outlined text-[20px]">
+                check_circle
+              </span>
+              รับเงินแล้ว
+            </p>
+            <p className="mt-1 font-body-sm text-body-sm">
+              เก็บเงิน{collectMethodLabel(job.paymentMethod)}{" "}
+              {formatMoney(fare)} — รายได้สุทธิ {formatMoney(job.netToDriver)}
+            </p>
           </div>
         ) : null}
 
@@ -389,7 +441,7 @@ function DriverJobPageInner() {
                   เก็บเงินจากผู้โดยสาร
                 </p>
                 <p className="font-body-sm text-body-sm text-tertiary">
-                  ยอด {formatMoney(fare)} — กดยืนยันเมื่อได้รับเงินแล้ว
+                  ยอดที่ต้องเก็บ {formatMoney(fare)} — กดปุ่มด้านล่างเพื่อเลือกวิธีรับเงินและยืนยัน
                 </p>
               </div>
             ) : null}
@@ -473,15 +525,7 @@ function DriverJobPageInner() {
           {canCollect ? (
             <button
               type="button"
-              onClick={() =>
-                void run(
-                  () =>
-                    apiDriverCollectPayment(job.id, {
-                      method: job.paymentMethod,
-                    }),
-                  "บันทึกการรับเงินไม่สำเร็จ",
-                )
-              }
+              onClick={openCollect}
               disabled={busy}
               className="h-12 w-full rounded-xl bg-secondary-container font-label-lg text-label-lg font-bold text-on-secondary disabled:opacity-60"
             >
@@ -523,6 +567,91 @@ function DriverJobPageInner() {
           </div>
         ) : null}
       </div>
+
+      <BottomSheet
+        open={collectOpen}
+        onClose={() => {
+          if (!busy) {
+            setCollectOpen(false);
+          }
+        }}
+        title="ยืนยันรับเงินจากผู้โดยสาร"
+        subtitle={`งาน ${job.ref}`}
+        footer={
+          <button
+            type="button"
+            onClick={() => void confirmCollect()}
+            disabled={busy}
+            className="h-12 w-full rounded-xl bg-primary font-label-lg text-label-lg font-bold text-on-primary disabled:opacity-60"
+          >
+            {busy ? "กำลังบันทึก..." : `ยืนยันรับเงิน ${formatMoney(fare)}`}
+          </button>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <div className="rounded-2xl bg-surface-container-low p-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-body-sm text-body-sm text-on-surface-variant">
+                ยอดที่ต้องเก็บ
+              </span>
+              <span className="font-headline-sm text-headline-sm font-extrabold text-on-surface">
+                {formatMoney(fare)}
+              </span>
+            </div>
+            <div className="mt-1 flex items-baseline justify-between gap-3">
+              <span className="font-body-sm text-body-sm text-on-surface-variant">
+                รายได้สุทธิของคุณ
+              </span>
+              <span className="font-label-lg text-label-lg font-bold text-success">
+                {formatMoney(job.netToDriver)}
+              </span>
+            </div>
+            {job.parcel && job.parcel.codAmount > 0 ? (
+              <p className="mt-2 border-t border-outline-variant/50 pt-2 font-body-sm text-body-sm text-on-surface-variant">
+                รวมเก็บเงินปลายทาง {formatMoney(job.parcel.codAmount)}
+              </p>
+            ) : null}
+          </div>
+
+          <div>
+            <p className="font-label-sm text-label-sm text-on-surface-variant">
+              วิธีที่ได้รับเงิน
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {COLLECT_METHODS.map((option) => {
+                const active = collectMethod === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setCollectMethod(option.value)}
+                    className={`flex h-12 items-center justify-center gap-2 rounded-xl font-label-md text-label-md font-bold ${
+                      active
+                        ? "bg-primary-fixed text-on-primary-fixed-variant shadow-[0_0_0_2px_#0066ff]"
+                        : "bg-surface-container-low text-on-surface-variant"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      {option.icon}
+                    </span>
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="rounded-xl bg-warning-container px-3 py-2 font-body-sm text-body-sm text-on-warning-container">
+            ตรวจสอบว่าได้รับเงินจริงแล้วก่อนกดยืนยัน — เมื่อบันทึกแล้วจะแก้ไขไม่ได้
+          </p>
+
+          {actionError !== "" ? (
+            <p className="rounded-xl bg-error-container px-3 py-2 font-body-sm text-body-sm text-on-error-container">
+              {actionError}
+            </p>
+          ) : null}
+        </div>
+      </BottomSheet>
 
       <ChatSheet
         open={chatOpen}

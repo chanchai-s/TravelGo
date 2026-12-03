@@ -35,8 +35,11 @@ export function proxy(request: NextRequest) {
   const locale = pathnameSegments[1];
 
   // ถ้าไม่มี locale ใน path ให้ redirect ไปยัง default locale
+  // ต้องพา query string ไปด้วย ไม่งั้น callback จาก OAuth (?code=&state=) จะหาย
   if (!locales.includes(locale as any)) {
-    return NextResponse.redirect(new URL(`/${defaultLocale}${pathname}`, request.url));
+    const target = new URL(`/${defaultLocale}${pathname}`, request.url);
+    target.search = request.nextUrl.search;
+    return NextResponse.redirect(target);
   }
 
   return NextResponse.next();

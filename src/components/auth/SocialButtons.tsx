@@ -6,6 +6,10 @@ import { FcGoogle } from "react-icons/fc";
 import { FaApple, FaFacebook, FaLine } from "react-icons/fa";
 import { useAuthStore } from "@/app/stores/auth.stores";
 import { nextTarget } from "@/components/auth/nextTarget";
+import {
+  currentLocale,
+  socialCallbackUrl,
+} from "@/components/auth/socialCallback";
 import type { SocialLoginPayload, SocialProvider } from "@/app/Api/mainApi";
 
 /**
@@ -81,13 +85,17 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 /**
- * URL ปลายทางที่ผู้ให้บริการจะ redirect กลับมา
- * ต้องมี locale นำหน้า เพราะ proxy ของแอปเติม /th ให้เองถ้าไม่มี — แต่การเติมนั้นทำให้ query string (?code=...) หายไป
+ * เก็บ state/ปลายทาง/locale ไว้ตรวจและพากลับหลัง callback
+ * callback URL ใช้ path กลาง (ไม่มี locale) เพื่อลงทะเบียนกับผู้ให้บริการครั้งเดียว
  */
-function callbackUrl(provider: SocialProvider): string {
-  const segment = window.location.pathname.split("/")[1];
-  const locale = segment === "en" || segment === "th" ? segment : "th";
-  return `${window.location.origin}/${locale}/auth/callback/${provider.toLowerCase()}`;
+function rememberFlow(state: string) {
+  try {
+    sessionStorage.setItem("social_state", state);
+    sessionStorage.setItem("social_next", nextTarget());
+    sessionStorage.setItem("social_locale", currentLocale());
+  } catch {
+    // ถ้าเก็บ state ไม่ได้ก็ยังทำต่อได้ แต่จะข้ามการตรวจ state
+  }
 }
 
 export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
@@ -162,16 +170,11 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
         ? crypto.randomUUID()
         : String(Date.now());
 
-    try {
-      sessionStorage.setItem("social_state", state);
-      sessionStorage.setItem("social_next", nextTarget());
-    } catch {
-      // ถ้าเก็บ state ไม่ได้ก็ยังทำต่อได้ แต่จะข้ามการตรวจ state
-    }
+    rememberFlow(state);
 
     const params = new URLSearchParams({
       client_id: FACEBOOK_APP_ID,
-      redirect_uri: callbackUrl("FACEBOOK"),
+      redirect_uri: socialCallbackUrl("FACEBOOK"),
       state,
       scope: "email,public_profile",
       response_type: "code",
@@ -200,7 +203,7 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
       apple.auth.init({
         clientId: APPLE_SERVICE_ID,
         scope: "name email",
-        redirectURI: callbackUrl("APPLE"),
+        redirectURI: socialCallbackUrl("APPLE"),
         usePopup: true,
       });
       const result = await apple.auth.signIn();
@@ -226,16 +229,11 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
         : String(Date.now());
-    try {
-      sessionStorage.setItem("social_state", state);
-      sessionStorage.setItem("social_next", nextTarget());
-    } catch {
-      // ถ้าเก็บ state ไม่ได้ก็ยังทำต่อได้ แต่จะข้ามการตรวจ state
-    }
+    rememberFlow(state);
     const params = new URLSearchParams({
       response_type: "code",
       client_id: LINE_CHANNEL_ID,
-      redirect_uri: callbackUrl("LINE"),
+      redirect_uri: socialCallbackUrl("LINE"),
       state,
       scope: LINE_SCOPE,
     });

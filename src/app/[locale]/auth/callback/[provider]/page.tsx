@@ -4,7 +4,8 @@ import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/stores/auth.stores";
-import { isSafePath } from "@/components/auth/nextTarget";
+import { isSafePath, withLocale } from "@/components/auth/nextTarget";
+import { socialCallbackUrl } from "@/components/auth/socialCallback";
 import type { SocialProvider } from "@/app/Api/mainApi";
 
 const PROVIDERS: SocialProvider[] = ["GOOGLE", "FACEBOOK", "APPLE", "LINE"];
@@ -23,6 +24,15 @@ function readNext(): string {
   }
 }
 
+/** locale ที่ผู้ใช้เริ่มล็อกอิน (callback ถูก proxy พาไป /th เสมอ) */
+function readLocale(): "en" | "th" {
+  try {
+    return sessionStorage.getItem("social_locale") === "en" ? "en" : "th";
+  } catch {
+    return "th";
+  }
+}
+
 /**
  * ปลายทางที่ผู้ให้บริการ redirect กลับมา (LINE / Apple)
  * รับ ?code=&state= แล้วส่งให้ backend แลก token — ไม่เก็บ token ฝั่ง client เอง
@@ -30,9 +40,10 @@ function readNext(): string {
 export default function SocialCallbackPage({
   params,
 }: {
-  params: Promise<{ provider: string }>;
+  params: Promise<{ provider: string; locale: string }>;
 }) {
-  const { provider: providerParam } = use(params);
+  const { provider: providerParam, locale: localeParam } = use(params);
+  const locale = localeParam === "en" ? "en" : "th";
   const router = useRouter();
   const socialLogin = useAuthStore((state) => state.socialLogin);
   const [message, setMessage] = useState("กำลังยืนยันตัวตน...");
@@ -86,7 +97,8 @@ export default function SocialCallbackPage({
         provider,
         code,
         state: state ?? undefined,
-        redirectUri: `${window.location.origin}${window.location.pathname}`,
+        // ต้องตรงกับ redirect_uri ตอนขอ authorize และที่ลงทะเบียนไว้ (path กลาง ไม่มี locale)
+        redirectUri: socialCallbackUrl(provider),
       });
 
       if (user === null) {
@@ -98,11 +110,12 @@ export default function SocialCallbackPage({
       try {
         sessionStorage.removeItem("social_state");
         sessionStorage.removeItem("social_next");
+        sessionStorage.removeItem("social_locale");
       } catch {
         // ไม่เป็นไร ถ้าลบไม่ได้ก็แค่ค้างไว้
       }
 
-      router.replace(readNext());
+      router.replace(withLocale(readNext(), readLocale()));
     })();
   }, [providerParam, socialLogin, router]);
 
@@ -123,7 +136,7 @@ export default function SocialCallbackPage({
 
         {failed ? (
           <Link
-            href="/login"
+            href={`/${locale}/login`}
             className="mt-5 flex h-11 w-full items-center justify-center rounded-xl bg-surface-container-high font-label-md text-label-md font-bold text-on-surface"
           >
             กลับไปหน้าเข้าสู่ระบบ

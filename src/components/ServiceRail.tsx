@@ -12,7 +12,7 @@ type ServiceItem = {
 // เฉพาะบริการที่มีหน้าใช้งานจริงในแอป (ปุ่มที่กดแล้วไม่ไปไหนถูกเอาออก)
 const services: ServiceItem[] = [
   { id: "hotel", label: "Hotel", icon: "hotel", href: "/bookingdetails" },
-  { id: "flight", label: "Flight", icon: "flight", href: "/flight" },
+  { id: "ride", label: "Ride", icon: "local_taxi", href: "/ride" },
   { id: "tour", label: "Tour", icon: "explore", href: "/activities" },
   { id: "car", label: "Car", icon: "directions_car", href: "/rentcars" },
   { id: "plan", label: "Plan", icon: "map", href: "/plan" },

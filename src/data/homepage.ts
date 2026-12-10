@@ -55,9 +55,7 @@ export type NavItem = {
 
 export const SERVICE_TABS: ServiceTab[] = [
   { id: "hotels", label: "Hotels", icon: "hotel", ctaLabel: "Search Hotels" },
-  { id: "flights", label: "Flights", icon: "flight", ctaLabel: "Search Flights" },
   { id: "activities", label: "Activities", icon: "confirmation_number", ctaLabel: "Find Activities" },
-  { id: "transport", label: "Transport", icon: "directions_car", ctaLabel: "Book Transport" },
 ];
 
 // export const SEARCH_DEFAULTS = {
@@ -69,7 +67,7 @@ export const SERVICE_TABS: ServiceTab[] = [
 
 export const CATEGORIES: Category[] = [
   { id: "stays", label: "Stays", icon: "apartment", tileClass: "bg-primary-fixed", iconClass: "text-on-primary-fixed", href: "/bookingdetails" },
-  { id: "flights", label: "Flights", icon: "flight_takeoff", tileClass: "bg-surface-container-high", iconClass: "text-primary", href: "/flight" },
+  { id: "ride", label: "Ride", icon: "local_taxi", tileClass: "bg-surface-container-high", iconClass: "text-primary", href: "/ride" },
   { id: "day-tours", label: "Day Tours", icon: "tour", tileClass: "bg-surface-container-high", iconClass: "text-secondary", href: "/activities" },
   { id: "car-rental", label: "Car Rental", icon: "car_rental", tileClass: "bg-surface-container-high", iconClass: "text-tertiary", href: "/rentcars" },
   { id: "plan", label: "Plan", icon: "map", tileClass: "bg-surface-container-high", iconClass: "text-secondary-container", href: "/plan" },

@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import { ESSENTIALS, SOUVENIRS, VALUE_BANNER } from "@/data/shopping";
 import { ShopExplorer } from "@/components/ShopExplorer";
+import { ComingSoonNotice } from "@/components/ComingSoonNotice";
+
+export const metadata: Metadata = {
+  title: "Shopping (coming soon)",
+  robots: { index: false, follow: false },
+};
 
 export default function ShoppingPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-margin py-4 md:py-8">
+      <ComingSoonNotice feature="Shopping" />
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-space-sm">

@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import { TRUST_CARD } from "@/data/transport";
 import { TransportExplorer } from "@/components/TransportExplorer";
+import { ComingSoonNotice } from "@/components/ComingSoonNotice";
+
+export const metadata: Metadata = {
+  title: "Transport (coming soon)",
+  robots: { index: false, follow: false },
+};
 
 export default function TransportPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-margin py-4 md:py-8">
+      <ComingSoonNotice feature="Transport" />
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-space-sm">

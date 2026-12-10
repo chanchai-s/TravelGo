@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { STAYS } from "@/data/homepage";
 import {
@@ -13,6 +14,12 @@ import {
 import { DateStrip } from "@/components/DateStrip";
 import { FilterSidebar } from "@/components/FilterSidebar";
 import { ResultSearchBar } from "@/components/ResultSearchBar";
+import { ComingSoonNotice } from "@/components/ComingSoonNotice";
+
+export const metadata: Metadata = {
+  title: "Flights (coming soon)",
+  robots: { index: false, follow: false },
+};
 
 type FlightQuery = {
   from?: string;
@@ -253,6 +260,7 @@ export default async function FlightPage({
 
   return (
     <main className="mx-auto w-full max-w-6xl px-margin py-4 md:py-8">
+      <ComingSoonNotice feature="Flights" />
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-space-sm">

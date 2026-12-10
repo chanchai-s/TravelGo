@@ -546,6 +546,12 @@ export function SearchCard() {
 
               setBookingSearchParams(payload);
 
+              // แท็บกิจกรรมไปหน้าค้นหากิจกรรมจริง ไม่ใช่ที่พัก
+              if (activeTab === "activities") {
+                router.push("/activities");
+                return;
+              }
+
               const params = new URLSearchParams({
                 destination: payload.destination,
                 country: payload.country,

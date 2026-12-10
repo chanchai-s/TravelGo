@@ -276,6 +276,8 @@ export const apiHostListActivities = () => mainApi.get("/host/activities");
 export const apiGetActivity = (id: string) => mainApi.get(`/activities/${id}`);
 export const apiBookActivity = (id: string, data: { persons: number; date?: string }) => mainApi.post(`/activities/${id}/book`, data);
 export const apiListMyVouchers = () => mainApi.get("/vouchers/me");
+export const apiListPublicVouchers = (category?: string) =>
+  mainApi.get("/vouchers", { params: category ? { category } : {} });
 export const apiAdminListVouchers = () => mainApi.get("/admin/vouchers");
 export const apiAdminCreateVoucher = (data: Record<string, unknown>) => mainApi.post("/admin/vouchers", data);
 export const apiAdminDeleteVoucher = (id: string) => mainApi.delete(`/admin/vouchers/${id}`);
@@ -285,6 +287,27 @@ export const apiHostCreateVoucher = (data: Record<string, unknown>) => mainApi.p
 export const apiHostListVouchers = () => mainApi.get("/host/vouchers");
 export const apiValidateVoucher = (code: string, stayId?: string, amount?: number) => mainApi.post("/vouchers/validate", { code, stayId, amount });
 export const apiClaimVoucher = (code: string) => mainApi.post("/vouchers/claim", { code });
+
+// ---------- แผนทริป ----------
+export type TripPlanItemInput = {
+  day: number;
+  order: number;
+  type: string;
+  targetId: string;
+  note?: string | null;
+};
+
+export type TripPlanInput = {
+  title: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+  items: TripPlanItemInput[];
+};
+
+export const apiListPlans = () => mainApi.get("/commerce/plans");
+export const apiCreatePlan = (data: TripPlanInput) => mainApi.post("/commerce/plans", data);
+export const apiDeletePlan = (id: string) => mainApi.delete(`/commerce/plans/${id}`);
 export const apiListUserPosts = (page = 1, size = 20) => mainApi.get(`/posts?page=${page}&size=${size}`);
 export const apiCreateUserPost = (data: { url: string; type?: string; caption?: string; stayId?: string }) => mainApi.post("/posts", data);
 export const apiToggleUserPostLike = (id: string) => mainApi.post(`/posts/${id}/like`);

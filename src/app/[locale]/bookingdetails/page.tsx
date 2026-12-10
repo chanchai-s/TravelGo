@@ -15,6 +15,15 @@ const SORT_TABS: { id: SortTab; label: string }[] = [
   { id: "rating", label: "คะแนนสูงสุด" },
 ];
 
+function defaultDate(offsetDays: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function BookingDetailsContent() {
   const searchParams = useSearchParams();
   const { setSearchParams, searchHotels, searchStays, results, stays, loading, error } =
@@ -23,8 +32,8 @@ function BookingDetailsContent() {
 
   const destination = searchParams.get("destination") ?? "Bangkok";
   const country = searchParams.get("country") ?? "Thailand";
-  const checkIn = searchParams.get("checkIn") ?? "2026-10-11";
-  const checkOut = searchParams.get("checkOut") ?? "2026-10-14";
+  const checkIn = searchParams.get("checkIn") ?? defaultDate(1);
+  const checkOut = searchParams.get("checkOut") ?? defaultDate(3);
   const adults = searchParams.get("adults") ?? "2";
   const children = searchParams.get("children") ?? "0";
   const rooms = searchParams.get("rooms") ?? "1";

@@ -52,11 +52,6 @@ export const MOCK_SCORE_BARS = [
   { label: "บริการ", value: 8.6 },
 ];
 
-export const MOCK_COUPONS = [
-  { id: "c1", title: "Up to ฿200 off", desc: "New user promo code" },
-  { id: "c2", title: "Up to 20% off", desc: "First Booking Deal" },
-];
-
 export const FAQS = [
   {
     q: "เช็คอิน/เช็คเอาท์กี่โมง?",

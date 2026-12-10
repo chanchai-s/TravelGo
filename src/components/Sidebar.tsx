@@ -35,8 +35,8 @@ export function Sidebar() {
   );
   // Mobile ยังต้องมีทางเข้า login ในแถบล่างเมื่อยังไม่เข้าสู่ระบบ
   const mobileItems = loggedOut
-    ? NAV_ITEMS
-    : NAV_ITEMS.filter((item) => item.id !== "login");
+    ? NAV_ITEMS.filter((item) => !item.desktopOnly)
+    : NAV_ITEMS.filter((item) => item.id !== "login" && !item.desktopOnly);
   const activeItem = mobileItems
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];

@@ -1,4 +1,4 @@
-import { AI_TIP, PLAN_TITLE } from "@/data/plan";
+import { PLAN_TITLE } from "@/data/plan";
 import { PlanExplorer } from "@/components/PlanExplorer";
 
 export default function PlanPage() {
@@ -43,32 +43,10 @@ export default function PlanPage() {
             {PLAN_TITLE.badge}
           </span>
         </div>
-        <button
-          type="button"
-          aria-label="Planner settings"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-tertiary transition-transform active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[18px]">tune</span>
-        </button>
       </div>
 
-      <div className="mt-4 flex flex-col gap-6 pb-28">
+      <div className="mt-4 flex flex-col gap-6 pb-12">
         <PlanExplorer />
-
-        {/* AI Tip */}
-        <div className="flex items-start gap-3 rounded-2xl bg-primary-fixed/30 p-space-md">
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
-            <span className="material-symbols-outlined text-[18px]">lightbulb</span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <h4 className="font-label-md text-label-md font-bold text-on-primary-fixed">
-              {AI_TIP.title}
-            </h4>
-            <p className="mt-0.5 font-body-sm text-body-sm text-on-surface-variant">
-              {AI_TIP.body}
-            </p>
-          </div>
-        </div>
       </div>
     </main>
   );

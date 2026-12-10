@@ -13,6 +13,7 @@ export type Category = {
   icon: string;
   tileClass: string;
   iconClass: string;
+  href: string;
 };
 
 export type Destination = {
@@ -46,11 +47,11 @@ export type NavItem = {
   href: string;
   badge?: string;
   dot?: boolean;
+  /** แสดงเฉพาะเมนูด้านบน (desktop) — ใช้กับหน้าที่ไม่จำเป็นบนมือถือ */
+  desktopOnly?: boolean;
 };
 
 // Mock data (no backend yet)
-export const LOGO_URL =
-  "https://lh3.googleusercontent.com/aida/AEtjO1U1-MP96BlXSb2UjFpfjLmDZwgXceg_TRS9Sa6n9F8ZGLFO3FfaTnr5jQYzFaOUZmeSDaIq7KVVXid_37Z2Crz1X9Fi3TdbBCzP4JUM9MkKijdj6BgyjgjXES1tqdOnKuWPOaO90Llbntzx__Ic9kOOmQ09BmtiY-faH0wKRtBbFmHW09ETvQICJXp32XWPpH3DBAhgMi3Fl2wgsxCd5pqTOOq76DWivllUeCtmXOUiMoU7JirG27HGtwZy";
 
 export const SERVICE_TABS: ServiceTab[] = [
   { id: "hotels", label: "Hotels", icon: "hotel", ctaLabel: "Search Hotels" },
@@ -67,20 +68,13 @@ export const SERVICE_TABS: ServiceTab[] = [
 // };
 
 export const CATEGORIES: Category[] = [
-  { id: "stays", label: "Stays", icon: "apartment", tileClass: "bg-primary-fixed", iconClass: "text-on-primary-fixed" },
-  { id: "flights", label: "Flights", icon: "flight_takeoff", tileClass: "bg-surface-container-high", iconClass: "text-primary" },
-  { id: "day-tours", label: "Day Tours", icon: "tour", tileClass: "bg-surface-container-high", iconClass: "text-secondary" },
-  { id: "car-rental", label: "Car Rental", icon: "car_rental", tileClass: "bg-surface-container-high", iconClass: "text-tertiary" },
-  { id: "food", label: "Food", icon: "restaurant", tileClass: "bg-surface-container-high", iconClass: "text-secondary-container" },
-  { id: "vouchers", label: "Vouchers", icon: "loyalty", tileClass: "bg-secondary-fixed", iconClass: "text-on-secondary-fixed" },
+  { id: "stays", label: "Stays", icon: "apartment", tileClass: "bg-primary-fixed", iconClass: "text-on-primary-fixed", href: "/bookingdetails" },
+  { id: "flights", label: "Flights", icon: "flight_takeoff", tileClass: "bg-surface-container-high", iconClass: "text-primary", href: "/flight" },
+  { id: "day-tours", label: "Day Tours", icon: "tour", tileClass: "bg-surface-container-high", iconClass: "text-secondary", href: "/activities" },
+  { id: "car-rental", label: "Car Rental", icon: "car_rental", tileClass: "bg-surface-container-high", iconClass: "text-tertiary", href: "/rentcars" },
+  { id: "plan", label: "Plan", icon: "map", tileClass: "bg-surface-container-high", iconClass: "text-secondary-container", href: "/plan" },
+  { id: "vouchers", label: "Vouchers", icon: "loyalty", tileClass: "bg-secondary-fixed", iconClass: "text-on-secondary-fixed", href: "/promotions" },
 ];
-
-export const FLASH_SALE = {
-  title: "Weekend Escape 30% OFF",
-  couponLabel: "Redeem with coupon code",
-  couponCode: "WANDER30",
-  initialSeconds: 5 * 3600 + 42 * 60 + 19,
-};
 
 export const DESTINATIONS: Destination[] = [
   {
@@ -174,7 +168,9 @@ export const STAYS: Stay[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   { id: "home", label: "Home", icon: "home", href: "/homepage" },
+  { id: "resort", label: "Resorts", icon: "hotel", href: "/resort", desktopOnly: true },
   { id: "ride", label: "Ride", icon: "local_taxi", href: "/ride" },
+  { id: "plan", label: "Plan", icon: "map", href: "/plan", desktopOnly: true },
   { id: "my-trips", label: "My Trips", icon: "confirmation_number", href: "/ride/history" },
   { id: "profile", label: "Profile", icon: "person", href: "/profile" },
   { id: "login", label: "Login", icon: "login", href: "/login" },

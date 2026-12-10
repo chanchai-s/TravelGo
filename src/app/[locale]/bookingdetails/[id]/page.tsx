@@ -6,9 +6,13 @@ import { SaveShareButtons } from "@/components/SaveShareButtons";
 import {
   FAQS,
   FINE_PRINTS,
-  MOCK_COUPONS,
   groupAmenities,
 } from "@/data/stayDetailMock";
+import {
+  formatVoucherDiscount,
+  formatVoucherMeta,
+  type PublicVoucher,
+} from "@/lib/vouchers";
 
 const API_BASE =
   process.env["NEXT_PUBLIC_API_BASE_URL"] ?? "http://localhost:4000";
@@ -238,6 +242,31 @@ async function fetchReviews(id: string): Promise<StayReviews> {
   }
 }
 
+// คูปองกลางที่ใช้กับที่พักได้ (หมวด STAYS + GENERAL) — ถ้าดึงไม่ได้ให้ซ่อน section
+async function fetchStayVouchers(): Promise<PublicVoucher[]> {
+  try {
+    const res = await fetch(`${API_BASE}/vouchers`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) {
+      return [];
+    }
+    const json = (await res.json()) as { data?: PublicVoucher[] };
+    if (!Array.isArray(json.data)) {
+      return [];
+    }
+    return json.data
+      .filter((voucher) => {
+        const category = String(voucher.category ?? "").toUpperCase();
+        return category === "STAYS" || category === "GENERAL";
+      })
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
 export default async function BookingDetailPage({
   params,
   searchParams,
@@ -247,8 +276,11 @@ export default async function BookingDetailPage({
 }) {
   const { id } = await params;
   const search = await searchParams;
-  const { detail, error } = await fetchDetail(id, search);
-  const reviews = await fetchReviews(id);
+  const [{ detail, error }, reviews, vouchers] = await Promise.all([
+    fetchDetail(id, search),
+    fetchReviews(id),
+    fetchStayVouchers(),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-margin py-4 md:py-8">
@@ -603,43 +635,58 @@ export default async function BookingDetailPage({
             </section>
           ) : null}
 
-          {/* Coupons */}
-          <section className="mt-6 rounded-2xl bg-gradient-to-r from-primary-fixed to-surface-container-lowest p-space-md">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-headline-sm text-headline-sm font-bold text-on-surface">
-                First booking offer
-              </p>
-              <Link
-                href="/promotions"
-                className="shrink-0 rounded-xl bg-primary px-4 py-2 font-label-md text-label-md font-bold text-on-primary shadow-sm"
-              >
-                Claim All
-              </Link>
-            </div>
-            <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-              {MOCK_COUPONS.map((coupon) => (
-                <div
-                  key={coupon.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border-2 border-dashed border-secondary-container bg-surface-container-lowest px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-label-md text-label-md font-bold text-on-surface">
-                      {coupon.title}
-                    </p>
-                    <p className="truncate font-body-sm text-body-sm text-tertiary">
-                      {coupon.desc}
-                    </p>
-                  </div>
-                  <Link
-                    href="/promotions"
-                    className="shrink-0 font-label-md text-label-md font-bold text-primary"
-                  >
-                    Claim
-                  </Link>
+          {/* Coupons — ดึงจาก /vouchers จริง (STAYS + GENERAL) */}
+          {vouchers.length > 0 ? (
+            <section className="mt-6 rounded-2xl bg-gradient-to-r from-primary-fixed to-surface-container-lowest p-space-md">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-headline-sm text-headline-sm font-bold text-on-surface">
+                    Coupons for this stay
+                  </p>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant">
+                    Claim a code first, then use it at checkout.
+                  </p>
                 </div>
-              ))}
-            </div>
-          </section>
+                <Link
+                  href="/promotions"
+                  className="shrink-0 rounded-xl bg-primary px-4 py-2 font-label-md text-label-md font-bold text-on-primary shadow-sm"
+                >
+                  Claim all
+                </Link>
+              </div>
+              <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+                {vouchers.map((voucher) => (
+                  <div
+                    key={voucher.id}
+                    className="flex items-start justify-between gap-2 rounded-xl border-2 border-dashed border-secondary-container bg-surface-container-lowest px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-label-md text-label-md font-bold text-on-surface">
+                        {formatVoucherDiscount(voucher)}
+                      </p>
+                      <p className="truncate font-body-sm text-body-sm text-tertiary">
+                        {voucher.title}
+                      </p>
+                      <p className="truncate font-body-sm text-[11px] text-on-surface-variant">
+                        {formatVoucherMeta(voucher)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="rounded-lg border border-dashed border-primary/40 bg-primary-fixed/40 px-2 py-0.5 font-label-sm text-label-sm font-bold tracking-wider text-on-primary-fixed">
+                        {voucher.code}
+                      </span>
+                      <Link
+                        href="/promotions"
+                        className="font-label-md text-label-md font-bold text-primary"
+                      >
+                        Claim
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           {/* Fine Print */}
           <section className="mt-6">

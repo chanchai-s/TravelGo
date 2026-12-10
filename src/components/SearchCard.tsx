@@ -18,7 +18,10 @@ type GuestState = {
 };
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const calendarDays = Array.from({ length: 35 }, (_, index) => index + 1);
+
+function toIso(year: number, monthIndex: number, day: number): string {
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
 
 export function SearchCard() {
   const router = useRouter();
@@ -39,15 +42,32 @@ export function SearchCard() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [guestOpen, setGuestOpen] = useState(false);
   const [dateRange, setDateRange] = useState({
-    checkIn: "2026-10-12",
-    checkOut: "2026-10-15",
+    checkIn: "",
+    checkOut: "",
   });
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [todayIso, setTodayIso] = useState("");
   const [guestState, setGuestState] = useState<GuestState>({
     rooms: 1,
     adults: 2,
     children: 0,
     childAges: [],
   });
+
+  // ตั้งวันเข้าพักเริ่มต้นเป็นวันพรุ่งนี้ (+3 คืน) หลัง mount เพื่อกัน hydration mismatch
+  useEffect(() => {
+    const today = new Date();
+    const checkIn = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const checkOut = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3);
+    setTodayIso(toIso(today.getFullYear(), today.getMonth(), today.getDate()));
+    setDateRange({
+      checkIn: toIso(checkIn.getFullYear(), checkIn.getMonth(), checkIn.getDate()),
+      checkOut: toIso(checkOut.getFullYear(), checkOut.getMonth(), checkOut.getDate()),
+    });
+  }, []);
 
   const ctaLabel =
     SERVICE_TABS.find((tab) => tab.id === activeTab)?.ctaLabel ??
@@ -70,6 +90,31 @@ export function SearchCard() {
 
     return `${format(dateRange.checkIn)} - ${format(dateRange.checkOut)}`;
   }, [dateRange]);
+
+  const calendarCells = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: (string | null)[] = Array.from({ length: firstWeekday }, () => null);
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      cells.push(toIso(year, month, day));
+    }
+    return cells;
+  }, [calendarMonth]);
+
+  const calendarLabel = calendarMonth.toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+  });
+
+  const prevMonthDisabled = useMemo(() => {
+    const now = new Date();
+    return (
+      calendarMonth.getFullYear() === now.getFullYear() &&
+      calendarMonth.getMonth() === now.getMonth()
+    );
+  }, [calendarMonth]);
 
   const filteredDestinations = useMemo(() => {
     const query = destinationInput.trim().toLowerCase();
@@ -105,9 +150,7 @@ export function SearchCard() {
     });
   };
 
-  const handleDateSelect = (day: number) => {
-    const isoDate = `2026-10-${day.toString().padStart(2, "0")}`;
-
+  const handleDateSelect = (isoDate: string) => {
     if (!dateRange.checkIn || (dateRange.checkIn && dateRange.checkOut)) {
       setDateRange({ checkIn: isoDate, checkOut: "" });
       return;
@@ -279,15 +322,36 @@ export function SearchCard() {
                 <div className="mb-4 flex items-center justify-between">
                   <button
                     type="button"
-                    className="text-sm font-semibold text-slate-600"
+                    aria-label="เดือนก่อนหน้า"
+                    disabled={prevMonthDisabled}
+                    onClick={() =>
+                      setCalendarMonth(
+                        new Date(
+                          calendarMonth.getFullYear(),
+                          calendarMonth.getMonth() - 1,
+                          1,
+                        ),
+                      )
+                    }
+                    className="text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     ‹
                   </button>
                   <p className="text-sm font-bold text-slate-800">
-                    October 2026
+                    {calendarLabel}
                   </p>
                   <button
                     type="button"
+                    aria-label="เดือนถัดไป"
+                    onClick={() =>
+                      setCalendarMonth(
+                        new Date(
+                          calendarMonth.getFullYear(),
+                          calendarMonth.getMonth() + 1,
+                          1,
+                        ),
+                      )
+                    }
                     className="text-sm font-semibold text-slate-600"
                   >
                     ›
@@ -301,21 +365,36 @@ export function SearchCard() {
                 </div>
 
                 <div className="mt-3 grid grid-cols-7 gap-2">
-                  {calendarDays.map((day) => {
-                    const isoDate = `2026-10-${day.toString().padStart(2, "0")}`;
+                  {calendarCells.map((isoDate, index) => {
+                    if (isoDate === null) {
+                      return <div key={`blank-${index}`} className="h-10" />;
+                    }
+
+                    const day = Number(isoDate.slice(-2));
                     const isSelected =
                       dateRange.checkIn === isoDate ||
                       dateRange.checkOut === isoDate;
+                    const inRange =
+                      dateRange.checkIn !== "" &&
+                      dateRange.checkOut !== "" &&
+                      isoDate > dateRange.checkIn &&
+                      isoDate < dateRange.checkOut;
+                    const isPast = todayIso !== "" && isoDate < todayIso;
 
                     return (
                       <button
-                        key={day}
+                        key={isoDate}
                         type="button"
-                        onClick={() => handleDateSelect(day)}
+                        disabled={isPast}
+                        onClick={() => handleDateSelect(isoDate)}
                         className={`h-10 rounded-lg text-sm transition ${
                           isSelected
                             ? "bg-blue-600 text-white"
-                            : "text-slate-700 hover:bg-slate-100"
+                            : inRange
+                              ? "bg-blue-50 text-blue-700"
+                              : isPast
+                                ? "cursor-not-allowed text-slate-300"
+                                : "text-slate-700 hover:bg-slate-100"
                         }`}
                       >
                         {day}

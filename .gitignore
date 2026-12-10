@@ -12,6 +12,7 @@
 
 # env files (ห้าม commit คีย์จริง)
 /.env*
+!/.env.example
 
 # typescript
 *.tsbuildinfo

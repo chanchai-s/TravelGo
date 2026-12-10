@@ -98,7 +98,13 @@ function rememberFlow(state: string) {
   }
 }
 
-export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
+export function SocialButtons({
+  onSuccess,
+  disabled: disabledByParent = false,
+}: {
+  onSuccess: () => void;
+  disabled?: boolean;
+}) {
   const socialLogin = useAuthStore((state) => state.socialLogin);
   const busy = useAuthStore((state) => state.busy);
   const [active, setActive] = useState<SocialProvider | null>(null);
@@ -277,7 +283,7 @@ export function SocialButtons({ onSuccess }: { onSuccess: () => void }) {
     },
   ];
 
-  const disabled = busy || active !== null;
+  const disabled = busy || active !== null || disabledByParent;
 
   return (
     <div className="flex flex-col gap-2.5">

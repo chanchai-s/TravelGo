@@ -20,6 +20,9 @@ const STATIC_PAGES: Entry[] = [
   { path: "/activities", changeFrequency: "weekly", priority: 0.8 },
   { path: "/rentcars", changeFrequency: "weekly", priority: 0.8 },
   { path: "/promotions", changeFrequency: "daily", priority: 0.7 },
+  { path: "/terms", changeFrequency: "yearly", priority: 0.3 },
+  { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },
+  { path: "/cookie", changeFrequency: "yearly", priority: 0.3 },
 ];
 
 type StaySummary = { id?: string };

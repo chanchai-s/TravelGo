@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { I18nProvider } from "@/i18n";
 import { Sidebar } from "@/components/Sidebar";
 import GoogleProvider from "@/components/GoogleProvider";
+import { SiteFooter } from "@/components/SiteFooter";
 import "./../globals.css";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -68,9 +69,8 @@ export default function LocaleLayout({
         <body className="bg-surface font-body-md text-body-md text-on-surface antialiased">
           <GoogleProvider>
             <Sidebar />
-            <main className="pb-20 md:pb-0 md:pt-16">
-              {children}
-            </main>
+            <main className="md:pt-16">{children}</main>
+            <SiteFooter />
           </GoogleProvider>
         </body>
       </html>

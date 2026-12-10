@@ -26,12 +26,18 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "register" }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [accepted, setAccepted] = useState(false);
 
   const goNext = () => router.push(nextTarget());
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLocalError("");
+
+    if (mode === "register" && !accepted) {
+      setLocalError("กรุณายอมรับข้อกำหนดการใช้บริการก่อนดำเนินการ");
+      return;
+    }
 
     if (email.trim() === "" || password === "") {
       setLocalError("กรุณากรอกอีเมลและรหัสผ่าน");
@@ -52,7 +58,73 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "register" }) {
           : "เข้าสู่ระบบด้วยบัญชีที่คุณมีอยู่ เพื่อใช้งานต่อได้ทันที"}
       </p>
 
-      <SocialButtons onSuccess={goNext} />
+      <div className="mb-3 rounded-xl bg-surface-container-low p-3">
+        {mode === "register" ? (
+          <label
+            htmlFor="legal-consent"
+            className="flex cursor-pointer items-start gap-2"
+          >
+            <input
+              id="legal-consent"
+              type="checkbox"
+              checked={accepted}
+              onChange={(event) => setAccepted(event.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            />
+            <span className="font-body-sm text-body-sm leading-relaxed text-on-surface-variant">
+              ฉันได้อ่านและยอมรับ{" "}
+              <Link
+                href="/terms"
+                target="_blank"
+                className="font-semibold text-primary underline"
+              >
+                ข้อกำหนดการใช้บริการ
+              </Link>{" "}
+              และ{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                className="font-semibold text-primary underline"
+              >
+                นโยบายความเป็นส่วนตัว
+              </Link>{" "}
+              รวมถึง{" "}
+              <Link
+                href="/cookie"
+                target="_blank"
+                className="font-semibold text-primary underline"
+              >
+                นโยบายคุกกี้
+              </Link>
+            </span>
+          </label>
+        ) : (
+          <p className="font-body-sm text-body-sm leading-relaxed text-on-surface-variant">
+            การเข้าสู่ระบบถือว่ายอมรับ{" "}
+            <Link href="/terms" className="font-semibold text-primary underline">
+              ข้อกำหนดการใช้บริการ
+            </Link>{" "}
+            และ{" "}
+            <Link
+              href="/privacy"
+              className="font-semibold text-primary underline"
+            >
+              นโยบายความเป็นส่วนตัว
+            </Link>
+          </p>
+        )}
+      </div>
+
+      <SocialButtons
+        onSuccess={goNext}
+        disabled={mode === "register" && !accepted}
+      />
+
+      {mode === "register" && !accepted ? (
+        <p className="mt-2 font-body-sm text-[12px] text-on-surface-variant">
+          ยอมรับข้อกำหนดด้านบนเพื่อเปิดใช้งานปุ่มสมัครสมาชิก
+        </p>
+      ) : null}
 
       {/* บัญชีเดิมที่ใช้รหัสผ่าน — พับไว้ไม่ให้รบกวนผู้ใช้ใหม่ */}
       <div className="mt-4 border-t border-outline-variant/50 pt-3">
